@@ -1,0 +1,24 @@
+endpoint correction ±10 mm
+seed=0 scenes=250 drawn=474
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[98.89 98.89 99.51 99.51 99.2  99.51]
+seed=1 scenes=250 drawn=571
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[97.49 97.49 98.16 98.16 97.82 98.16]
+seed=2 scenes=250 drawn=532
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[97.86 97.78 98.8  98.65 98.29 98.8 ]
+mean selection success %: [98.08 98.05 98.82 98.78]
+robust minus nominal: -0.05 pp, paired scene bootstrap 95% [-0.15, 0.00]
+endpoint correction ±30 mm
+seed=0 scenes=250 drawn=474
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[92.38 92.11 94.38 94.42 93.27 94.42]
+seed=1 scenes=250 drawn=571
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[91.32 91.02 93.15 93.21 92.13 93.24]
+seed=2 scenes=250 drawn=532
+ home distance, min singular value, nominal direction, worst direction, random, hindsight
+[90.69 90.41 93.02 92.94 91.72 93.02]
+mean selection success %: [91.46 91.18 93.52 93.52]
+robust minus nominal: 0.01 pp, paired scene bootstrap 95% [-0.07, 0.06]
