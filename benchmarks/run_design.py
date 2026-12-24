@@ -43,9 +43,9 @@ def initialize(rig, start):
     for _ in range(2):
         rig.reset(start)
         goal_lengths = length(target)
-        for tick in range(100):
+        for tick in range(round(.2 / rig.dt)):
             rig.step(goal_lengths)
-            if tick >= 5 and rig.contacts() != 2:
+            if tick >= round(.01 / rig.dt) and rig.contacts() != 2:
                 raise RuntimeError("Invalid initial grasp")
         target += start - rig.p
     if np.linalg.norm(start - rig.p) > .001:
@@ -59,10 +59,14 @@ def waypoints(op, goal):
     return goal + np.array([[0., -.04, 0.], [0., 0., 0.], [0., .04, 0.]])
 
 
-def command(rig, goal, limits, calibration):
+def command(rig, goal, limits, calibration, op=None, waypoint=0):
     p = rig.p
     u = .5 * (goal - p) - .05 * rig.v
     u *= H / max(H, np.linalg.norm(u))
+    if getattr(rig, "executor", None) is not None:
+        u = rig.executor(op, waypoint, goal - p, rig.v, u)
+        if not np.isfinite(u).all() or np.linalg.norm(u) > H + 1e-8:
+            raise ValueError("Executor produced an invalid Cartesian command")
     u = np.clip(p + u, LOW, HIGH) - p
     l0 = length(p)
     target = length(p + u)
@@ -80,14 +84,17 @@ def command(rig, goal, limits, calibration):
 
 def phase(rig, op, path, limits, initial_offset, calibration=None, lost=0):
     prefix = op in OFFSETS
-    hold = 30 if prefix else 100 if op == "park" else 50
+    hold = round((.06 if prefix else .2 if op == "park" else .1) / rig.dt)
+    interval = round((TICKS * DT) / rig.dt)
+    horizon = round((1.5 if prefix else 2.5) / rig.dt)
+    loss_limit = round(.06 / rig.dt)
     radius = .02 if op == "park" else .015
     inside = waypoint = calls = limited = 0
     min_scale, peak_slip = 1., 0.
     reason = "timeout"
-    for tick in range(1, (750 if prefix else 1250) + 1):
-        if (tick - 1) % TICKS == 0:
-            target, scale = command(rig, path[waypoint], limits, calibration)
+    for tick in range(1, horizon + 1):
+        if (tick - 1) % interval == 0:
+            target, scale = command(rig, path[waypoint], limits, calibration, op, waypoint)
             calls += 1
             limited += int(scale < 1)
             min_scale = min(scale, min_scale)
@@ -99,7 +106,7 @@ def phase(rig, op, path, limits, initial_offset, calibration=None, lost=0):
         if pads < 0:
             reason = "contact"
             break
-        if lost > 30 or peak_slip > .025**2:
+        if lost > loss_limit or peak_slip > .025**2:
             reason = "grasp"
             break
         error = rig.p - path[waypoint]

@@ -89,6 +89,7 @@ def make_model():
 
 class Rig:
     """The first 4 coordinates are sliders, then platform pose, yaw, ball and fingers."""
+    block_z = -.0075  # Historical pilot only. ReferenceRig uses a lower grasp.
     def __init__(self, model=None):
         self.m = make_model() if model is None else model
         m = self.m
@@ -107,7 +108,7 @@ class Rig:
         d, m = self.d, self.m
         mj.mj_resetData(m, d)
         self.p[:] = p
-        self.obj[:] = p + np.array([0., 0., -.0075])
+        self.obj[:] = p + np.array([0., 0., self.block_z])
         d.qpos[16:18] = .0185
         d.ctrl[5] = grip
         for _ in range(4):
