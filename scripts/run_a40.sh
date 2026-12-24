@@ -82,6 +82,9 @@ if int(sys.argv[3]):
         if not torch.cuda.get_device_capability(i)[0] >= 8:
             raise SystemExit("BF16-capable GPUs required")
 PY
+if [[ $with_p == 1 ]]; then
+    "$py" benchmarks/server_model.py
+fi
 export CDPR_XML
 CDPR_XML=$("$py" -c 'from reference_rig import reference_dir; print(reference_dir()/"cdpr.xml")')
 "$py" -m unittest discover -s benchmarks -v
@@ -118,8 +121,9 @@ PY
     "$py" benchmarks/pilot_sensitivity.py --out "$out/sensitivity" --workers "$workers" --regime no_limiter
 fi
 if [[ $with_p == 1 ]]; then
-    echo "GPU 0: RGB + planner, see $out/planner.log"
-    "$py" benchmarks/server_planner.py --out "$out" --device "$gpu0" --batch "${VLM_BATCH:-8}" ${smoke[@]+"${smoke[@]}"} > "$out/planner.log" 2>&1 &
+    echo "SmolVLM features on GPU 0 and GPU 1, see $out/planner.log"
+    "$py" benchmarks/server_planner.py --out "$out" --device "$gpu0" --encode-devices "$gpu0" "$gpu1" \
+        --batch "${VLM_BATCH:-8}" ${smoke[@]+"${smoke[@]}"} > "$out/planner.log" 2>&1 &
     planner_pid=$!
 fi
 generate_bank atoms "$atoms"
@@ -151,7 +155,9 @@ files += [Path("EXPERIMENT_PROTOCOL.md")]
 (out/"frozen.json").write_text(json.dumps({str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}, indent=2)+"\n")
 PY
 if [[ $with_p == 1 ]]; then
-    "$py" benchmarks/server_planner.py --stage test --out "$out" --device "$gpu0" --batch "${VLM_BATCH:-8}" ${smoke[@]+"${smoke[@]}"} > "$out/planner_test.log" 2>&1 || { tail -50 "$out/planner_test.log"; exit 1; }
+    "$py" benchmarks/server_planner.py --stage test --out "$out" --device "$gpu0" \
+        --encode-devices "$gpu0" "$gpu1" --batch "${VLM_BATCH:-8}" ${smoke[@]+"${smoke[@]}"} \
+        > "$out/planner_test.log" 2>&1 || { tail -50 "$out/planner_test.log"; exit 1; }
 fi
 generate_bank test "$test"
 if [[ $with_p == 1 ]]; then

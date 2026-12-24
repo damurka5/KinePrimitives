@@ -2,8 +2,11 @@
 import argparse
 import copy
 import json
-import os
+import multiprocessing as mp
+from multiprocessing.connection import wait
 from pathlib import Path
+import signal
+from tempfile import TemporaryDirectory
 
 import mujoco as mj
 import numpy as np
@@ -11,6 +14,7 @@ from PIL import Image
 
 from reference_rig import ReferenceRig, verify_model
 from server_data import OPS, pairs_for, scenes, write
+from server_model import model_source, pin_revision
 
 WORDS = {
     "lift": ("Lift the block", "Raise the block", "Move the block up"),
@@ -77,29 +81,31 @@ def render(folder, smoke, splits):
             print("RGB",split,n,"programs",len(records),flush=True)
 
 
-def encode(folder, device, batch_size, splits):
+def cache_modes(split):
+    return ("rgb", "text") if split == "train" else ("rgb", "text", "shuffled", "swapped")
+
+
+def encode_shard(folder, shard_dir, source, device, batch_size, splits, shard, workers):
     import torch
     from transformers import AutoProcessor, AutoModelForImageTextToText
-    name = os.getenv("VLM_PATH", "HuggingFaceTB/SmolVLM-500M-Instruct")
-    manifest = folder/"vlm.json"
-    saved = json.loads(manifest.read_text()) if manifest.exists() else None
-    revision = saved["revision"] if saved else os.getenv("VLM_REVISION", "main")
+
+    name, revision, token = source
     dtype = torch.bfloat16 if device.startswith("cuda") else torch.float32
+    print(f"Loading SmolVLM feature worker {shard} on {device}", flush=True)
     vlm = AutoModelForImageTextToText.from_pretrained(
-        name, revision=revision, torch_dtype=dtype, trust_remote_code=False).to(device).eval()
+        name, revision=revision, torch_dtype=dtype, trust_remote_code=False, token=token).to(device).eval()
     commit = getattr(vlm.config, "_commit_hash", None) or revision
-    metadata = dict(model=name, revision=commit, dtype=str(dtype))
-    if saved is not None and metadata != saved:
-        raise RuntimeError("SmolVLM identity changed after checkpoint selection")
-    processor = AutoProcessor.from_pretrained(name, revision=commit, trust_remote_code=False)
+    processor = AutoProcessor.from_pretrained(name, revision=commit, trust_remote_code=False, token=token)
     processor.image_processor.size = {"longest_edge": 512}
-    write(manifest, metadata)
+    write(shard_dir / f"vlm_{shard}.json", dict(model=name, revision=commit, dtype=str(dtype)))
     for split in splits:
         sub = folder/"rgb"/split
-        records = json.loads((sub/"labels.json").read_text())
+        all_records = json.loads((sub/"labels.json").read_text())
         count = len(json.loads((sub/"scenes.json").read_text()))
-        modes = ("rgb", "text") if split == "train" else ("rgb", "text", "shuffled", "swapped")
-        for mode in modes:
+        first = len(all_records) * shard // workers
+        last = len(all_records) * (shard + 1) // workers
+        records = all_records[first:last]
+        for mode in cache_modes(split):
             embeddings = []
             for start in range(0, len(records), batch_size):
                 rows = records[start:start+batch_size]
@@ -126,8 +132,85 @@ def encode(folder, device, batch_size, splits):
             targets = np.array([r["label"] for r in records])
             if mode == "swapped":
                 targets[:, 2] = 1 - targets[:, 2]
-            np.savez(sub/f"cache_{mode}.npz", x=np.concatenate(embeddings), y=targets)
-            print("Encoded", split, mode, flush=True)
+            np.savez(shard_dir / f"{split}_{mode}_{shard}.npz",
+                     x=np.concatenate(embeddings), y=targets, row=np.arange(first, last))
+            print("Encoded", split, mode, f"rows {first}:{last}", device, flush=True)
+
+
+def merge_cache(out, parts, count):
+    indices, features, labels = [], [], []
+    for file in parts:
+        with np.load(file) as data:
+            rows, x, y = data["row"], data["x"], data["y"]
+            if len(rows) != len(x) or len(rows) != len(y):
+                raise RuntimeError(f"Misaligned feature shard: {file}")
+            indices.append(rows)
+            features.append(x)
+            labels.append(y)
+    if not np.array_equal(np.concatenate(indices), np.arange(count)):
+        raise RuntimeError("Planner feature shards do not cover the original instruction order")
+    np.savez(out, x=np.concatenate(features), y=np.concatenate(labels))
+
+
+def run_encoders(folder, shard_dir, source, devices, batch_size, splits):
+    if len(devices) == 1:
+        encode_shard(folder, shard_dir, source, devices[0], batch_size, splits, 0, 1)
+        return
+    ctx = mp.get_context("spawn")
+    live = {}
+
+    def stop_workers(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    previous = signal.signal(signal.SIGTERM, stop_workers)
+    try:
+        for shard, device in enumerate(devices):
+            process = ctx.Process(target=encode_shard,
+                                  args=(folder, shard_dir, source, device, batch_size, splits, shard, len(devices)))
+            process.start()
+            live[process.sentinel] = device, process
+        while live:
+            for sentinel in wait(list(live)):
+                device, process = live.pop(sentinel)
+                process.join()
+                if process.exitcode:
+                    raise RuntimeError(f"SmolVLM feature worker on {device} exited with {process.exitcode}")
+    finally:
+        for _, process in live.values():
+            if process.is_alive():
+                process.terminate()
+            process.join()
+        signal.signal(signal.SIGTERM, previous)
+
+
+def encode(folder, devices, batch_size, splits):
+    if len(set(devices)) != len(devices) or any(d.startswith("cuda") != devices[0].startswith("cuda") for d in devices):
+        raise ValueError("Choose distinct feature devices with the same floating-point precision")
+    manifest = folder/"vlm.json"
+    saved = json.loads(manifest.read_text()) if manifest.exists() else None
+    name, revision, token = model_source()
+    if saved is not None:
+        if name != saved["model"]:
+            raise RuntimeError("SmolVLM source changed after checkpoint selection")
+        revision = saved["revision"]
+    source = pin_revision((name, revision, token))
+    counts = {split: len(json.loads((folder/"rgb"/split/"labels.json").read_text())) for split in splits}
+    if min(counts.values()) < len(devices):
+        raise ValueError("More feature devices than examples in a planner split")
+    print("SmolVLM feature devices:", ", ".join(devices), flush=True)
+    with TemporaryDirectory(prefix="vlm-shards-", dir=folder) as temp:
+        shard_dir = Path(temp)
+        run_encoders(folder, shard_dir, source, devices, batch_size, splits)
+        identities = [json.loads((shard_dir/f"vlm_{i}.json").read_text()) for i in range(len(devices))]
+        metadata = identities[0]
+        if any(row != metadata for row in identities) or (saved is not None and metadata != saved):
+            raise RuntimeError("SmolVLM workers used different model identities")
+        for split in splits:
+            sub = folder/"rgb"/split
+            for mode in cache_modes(split):
+                parts = [shard_dir/f"{split}_{mode}_{i}.npz" for i in range(len(devices))]
+                merge_cache(sub/f"cache_{mode}.npz", parts, counts[split])
+        write(manifest, metadata)
 
 
 def head(width, device):
@@ -197,6 +280,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--encode-devices", nargs="+", help="Devices for sharded frozen-model inference")
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--render-only", action="store_true")
@@ -205,7 +289,7 @@ if __name__ == "__main__":
     splits = ("train", "val") if args.stage == "fit" else ("test",)
     render(args.out, args.smoke, splits)
     if not args.render_only:
-        encode(args.out, args.device, args.batch, splits)
+        encode(args.out, args.encode_devices or [args.device], args.batch, splits)
         if args.stage == "fit":
             for mode in ("rgb", "text"):
                 fit(args.out, args.device, args.smoke, mode)
