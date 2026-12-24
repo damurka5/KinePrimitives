@@ -1,0 +1,513 @@
+{
+  "exploratory_b_deadline_ms": 980,
+  "unlimited": {
+    "branches": 2560,
+    "outcomes": {
+      "ok": 2560
+    },
+    "main": {
+      "shared": 1.0,
+      "goal": 1.0,
+      "G": 0.0,
+      "disjoint_pairs": 0,
+      "disjoint_scenes": 0,
+      "mixed_groups": 0,
+      "mixed_rate": 0.0,
+      "gate": false
+    },
+    "exploratory_deadline": {
+      "shared": 0.947265625,
+      "goal": 0.966796875,
+      "G": 0.01953125,
+      "disjoint_pairs": 10,
+      "disjoint_scenes": 10,
+      "mixed_groups": 118,
+      "mixed_rate": 0.23046875,
+      "gate": false
+    },
+    "max_slip_mm": 4.55069,
+    "prefix_ok": 1.0,
+    "b_limited_share": 0.0,
+    "methods": {
+      "center": {
+        "success": 1.0,
+        "tight_success": 0.888671875,
+        "total_ms": 1062.699,
+        "b_ms": 780.027
+      },
+      "shortest": {
+        "success": 1.0,
+        "tight_success": 0.943359375,
+        "total_ms": 1063.715,
+        "b_ms": 748.062
+      },
+      "max_z": {
+        "success": 1.0,
+        "tight_success": 0.943359375,
+        "total_ms": 1063.715,
+        "b_ms": 748.062
+      }
+    },
+    "pairs": {
+      "lift_park": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 946.234,
+          "goal_ms": 945.359,
+          "gain_ms": 0.875,
+          "gain_ci_ms": [
+            0.453,
+            1.344
+          ],
+          "different_optima": 15,
+          "gain_at_least_20ms": 0
+        },
+        "b_time": {
+          "shared_ms": 614.406,
+          "goal_ms": 612.562,
+          "gain_ms": 1.844,
+          "gain_ci_ms": [
+            0.75,
+            3.266
+          ],
+          "different_optima": 21,
+          "gain_at_least_20ms": 2
+        }
+      },
+      "lower_cross": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 0.7890625,
+          "goal": 0.8671875,
+          "G": 0.078125,
+          "disjoint_pairs": 10,
+          "disjoint_scenes": 10,
+          "mixed_groups": 90,
+          "mixed_rate": 0.703125,
+          "gate": true
+        },
+        "total_time": {
+          "shared_ms": 1214.375,
+          "goal_ms": 1201.562,
+          "gain_ms": 12.812,
+          "gain_ci_ms": [
+            11.047,
+            14.625
+          ],
+          "different_optima": 61,
+          "gain_at_least_20ms": 14
+        },
+        "b_time": {
+          "shared_ms": 948.547,
+          "goal_ms": 939.438,
+          "gain_ms": 9.109,
+          "gain_ci_ms": [
+            7.078,
+            11.188
+          ],
+          "different_optima": 49,
+          "gain_at_least_20ms": 11
+        }
+      },
+      "shift_park": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 2,
+          "mixed_rate": 0.015625,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 781.875,
+          "goal_ms": 781.875,
+          "gain_ms": 0.0,
+          "gain_ci_ms": [
+            0.0,
+            0.0
+          ],
+          "different_optima": 0,
+          "gain_at_least_20ms": 0
+        },
+        "b_time": {
+          "shared_ms": 564.0,
+          "goal_ms": 553.516,
+          "gain_ms": 10.484,
+          "gain_ci_ms": [
+            7.812,
+            13.344
+          ],
+          "different_optima": 57,
+          "gain_at_least_20ms": 13
+        }
+      },
+      "shift_cross": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 26,
+          "mixed_rate": 0.203125,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 1075.719,
+          "goal_ms": 1075.719,
+          "gain_ms": 0.0,
+          "gain_ci_ms": [
+            0.0,
+            0.0
+          ],
+          "different_optima": 0,
+          "gain_at_least_20ms": 0
+        },
+        "b_time": {
+          "shared_ms": 867.812,
+          "goal_ms": 850.516,
+          "gain_ms": 17.297,
+          "gain_ci_ms": [
+            14.25,
+            20.344
+          ],
+          "different_optima": 56,
+          "gain_at_least_20ms": 25
+        }
+      }
+    },
+    "any_uniform_b_deadline": {
+      "max_disjoint_pairs": 20,
+      "upper_bound_G": 0.0390625
+    },
+    "total_time": {
+      "shared_ms": 1004.551,
+      "goal_ms": 1001.129,
+      "gain_ms": 3.422,
+      "gain_ci_ms": [
+        2.941,
+        3.914
+      ],
+      "different_optima": 76,
+      "gain_at_least_20ms": 14
+    },
+    "b_time": {
+      "shared_ms": 748.691,
+      "goal_ms": 739.008,
+      "gain_ms": 9.684,
+      "gain_ci_ms": [
+        8.148,
+        11.254
+      ],
+      "different_optima": 183,
+      "gain_at_least_20ms": 51
+    },
+    "a_max_ms": 586,
+    "b_max_ms": 1474
+  },
+  "limited": {
+    "branches": 2560,
+    "outcomes": {
+      "ok": 2560
+    },
+    "main": {
+      "shared": 1.0,
+      "goal": 1.0,
+      "G": 0.0,
+      "disjoint_pairs": 0,
+      "disjoint_scenes": 0,
+      "mixed_groups": 0,
+      "mixed_rate": 0.0,
+      "gate": false
+    },
+    "exploratory_deadline": {
+      "shared": 0.642578125,
+      "goal": 0.654296875,
+      "G": 0.01171875,
+      "disjoint_pairs": 6,
+      "disjoint_scenes": 6,
+      "mixed_groups": 143,
+      "mixed_rate": 0.279296875,
+      "gate": false
+    },
+    "max_slip_mm": 5.59544,
+    "prefix_ok": 1.0,
+    "b_limited_share": 0.5044537098455415,
+    "methods": {
+      "center": {
+        "success": 1.0,
+        "tight_success": 0.5,
+        "total_ms": 1278.031,
+        "b_ms": 978.422
+      },
+      "shortest": {
+        "success": 1.0,
+        "tight_success": 0.642578125,
+        "total_ms": 1248.078,
+        "b_ms": 911.426
+      },
+      "max_z": {
+        "success": 1.0,
+        "tight_success": 0.583984375,
+        "total_ms": 1310.516,
+        "b_ms": 953.836
+      }
+    },
+    "pairs": {
+      "lift_park": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 0.890625,
+          "goal": 0.890625,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 42,
+          "mixed_rate": 0.328125,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 1166.031,
+          "goal_ms": 1146.812,
+          "gain_ms": 19.219,
+          "gain_ci_ms": [
+            15.859,
+            22.516
+          ],
+          "different_optima": 48,
+          "gain_at_least_20ms": 32
+        },
+        "b_time": {
+          "shared_ms": 790.062,
+          "goal_ms": 782.781,
+          "gain_ms": 7.281,
+          "gain_ci_ms": [
+            5.766,
+            8.844
+          ],
+          "different_optima": 49,
+          "gain_at_least_20ms": 0
+        }
+      },
+      "lower_cross": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 0.1015625,
+          "goal": 0.1015625,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 13,
+          "mixed_rate": 0.1015625,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 1455.781,
+          "goal_ms": 1449.859,
+          "gain_ms": 5.922,
+          "gain_ci_ms": [
+            4.375,
+            7.594
+          ],
+          "different_optima": 37,
+          "gain_at_least_20ms": 2
+        },
+        "b_time": {
+          "shared_ms": 1180.453,
+          "goal_ms": 1172.625,
+          "gain_ms": 7.828,
+          "gain_ci_ms": [
+            5.297,
+            10.672
+          ],
+          "different_optima": 33,
+          "gain_at_least_20ms": 12
+        }
+      },
+      "shift_park": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 0.921875,
+          "goal": 0.921875,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 20,
+          "mixed_rate": 0.15625,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 1008.484,
+          "goal_ms": 1002.734,
+          "gain_ms": 5.75,
+          "gain_ci_ms": [
+            4.188,
+            7.344
+          ],
+          "different_optima": 31,
+          "gain_at_least_20ms": 0
+        },
+        "b_time": {
+          "shared_ms": 698.688,
+          "goal_ms": 687.688,
+          "gain_ms": 11.0,
+          "gain_ci_ms": [
+            8.672,
+            13.563
+          ],
+          "different_optima": 59,
+          "gain_at_least_20ms": 10
+        }
+      },
+      "shift_cross": {
+        "main": {
+          "shared": 1.0,
+          "goal": 1.0,
+          "G": 0.0,
+          "disjoint_pairs": 0,
+          "disjoint_scenes": 0,
+          "mixed_groups": 0,
+          "mixed_rate": 0.0,
+          "gate": false
+        },
+        "exploratory_deadline": {
+          "shared": 0.65625,
+          "goal": 0.703125,
+          "G": 0.046875,
+          "disjoint_pairs": 6,
+          "disjoint_scenes": 6,
+          "mixed_groups": 68,
+          "mixed_rate": 0.53125,
+          "gate": false
+        },
+        "total_time": {
+          "shared_ms": 1282.359,
+          "goal_ms": 1277.641,
+          "gain_ms": 4.719,
+          "gain_ci_ms": [
+            3.281,
+            6.235
+          ],
+          "different_optima": 30,
+          "gain_at_least_20ms": 0
+        },
+        "b_time": {
+          "shared_ms": 988.516,
+          "goal_ms": 965.688,
+          "gain_ms": 22.828,
+          "gain_ci_ms": [
+            17.391,
+            28.719
+          ],
+          "different_optima": 56,
+          "gain_at_least_20ms": 27
+        }
+      }
+    },
+    "any_uniform_b_deadline": {
+      "max_disjoint_pairs": 9,
+      "upper_bound_G": 0.017578125
+    },
+    "total_time": {
+      "shared_ms": 1228.164,
+      "goal_ms": 1219.262,
+      "gain_ms": 8.902,
+      "gain_ci_ms": [
+        7.558,
+        10.238
+      ],
+      "different_optima": 146,
+      "gain_at_least_20ms": 34
+    },
+    "b_time": {
+      "shared_ms": 914.43,
+      "goal_ms": 902.195,
+      "gain_ms": 12.234,
+      "gain_ci_ms": [
+        9.609,
+        15.156
+      ],
+      "different_optima": 197,
+      "gain_at_least_20ms": 49
+    },
+    "a_max_ms": 468,
+    "b_max_ms": 2088
+  }
+}
