@@ -1,0 +1,2 @@
+# Preserve server CSV bytes for the manifest checksums.
+*.csv -text whitespace=cr-at-eol

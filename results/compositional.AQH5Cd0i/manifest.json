@@ -1,0 +1,377 @@
+{
+  "run_id": "compositional.AQH5Cd0i",
+  "git": "f0bbcbbc29f51be4b6060839ed16fb883ac8a1fd",
+  "encoder": {
+    "model": "HuggingFaceTB/SmolVLM-500M-Instruct",
+    "revision": "753c1752602b5e739af7a7fa6947a635051897a3",
+    "dtype": "torch.bfloat16"
+  },
+  "encode_devices": [
+    "cuda:0",
+    "cuda:1"
+  ],
+  "environment": {
+    "huggingface-hub": "0.32.4",
+    "mujoco": "3.2.4",
+    "numpy": "2.0.2",
+    "torch": "2.7.1+cu126",
+    "transformers": "4.52.4"
+  },
+  "bootstrap": {
+    "replicates": 10000,
+    "seed": 42,
+    "levels": [
+      "scene",
+      "fit_seed"
+    ]
+  },
+  "protocol": "../../EXPERIMENT_PROTOCOL.md",
+  "runs": {
+    "primary/cdpr": {
+      "scene_seeds": {
+        "train": 96101,
+        "val": 96102,
+        "test": 96103
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "cross"
+        ],
+        [
+          "lower",
+          "park"
+        ]
+      ],
+      "physics": {
+        "name": "CDPR v3",
+        "executor": "learned_v3",
+        "cube_m": 0.07,
+        "deadline_ms": {
+          "park": 620,
+          "cross": 980
+        }
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "2efc67dc007cc57fe972f1e44d19252838a9cabe13ae469f258178f167bf166a",
+      "complete_sha256": "ec85c0adfd894a7d20666aef42ca0f5ffc11b8f8379d965f0d3fbebbd5a3cc2f",
+      "test_reports_sha256": {
+        "primary/cdpr/report.json": "ed85343aa3e951f23da70d29608db9a4bb54013adaa3eead080a250801cf2227",
+        "primary/cdpr/planner_metrics.csv": "f7497a24f3014117de75fcef52998d9bdda99165e51677944be4294a25248eb5",
+        "primary/cdpr/ranker_metrics.csv": "39f7458408229e46aaf702fbb69008a4bb2f8fda8db684d189545f0af5f58e49"
+      }
+    },
+    "primary/panda": {
+      "scene_seeds": {
+        "train": 96201,
+        "val": 96202,
+        "test": 96203
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "cross"
+        ],
+        [
+          "lower",
+          "park"
+        ]
+      ],
+      "physics": {
+        "name": "Franka Panda",
+        "executor": "analytical_ik",
+        "cube_m": 0.04,
+        "deadline_ms": {
+          "park": 440,
+          "cross": 720
+        },
+        "assets_sha256": "0217f02f738deffdee1c0b4d7f150d353d8e41cefd491d00ce5d799b37d2ccec"
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "5dae35e9490273da8b05389cb34e1503e89729ee1a6a353596e7dff1dc2ec724",
+      "complete_sha256": "6c28682ed7ca7a45be6e86b02e0c81c9d6836307cd0695acbd68c23333b2f5d9",
+      "test_reports_sha256": {
+        "primary/panda/report.json": "9057facbf705e41d5481c0600b021acca0a91be814352f43a0f34f1d29ddb15e",
+        "primary/panda/planner_metrics.csv": "de6653c91dfb08e6c5e8ea10202641599af5c9b2e682c35322f0a6eb919e7382",
+        "primary/panda/ranker_metrics.csv": "08f4658658af11364a861dbd79a3be3fbc70c238217e8e790437305c76dcf797"
+      }
+    },
+    "primary/ur5e": {
+      "scene_seeds": {
+        "train": 96301,
+        "val": 96302,
+        "test": 96303
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "cross"
+        ],
+        [
+          "lower",
+          "park"
+        ]
+      ],
+      "physics": {
+        "name": "UR5e + Robotiq 2F-85",
+        "executor": "analytical_ik",
+        "cube_m": 0.04,
+        "deadline_ms": {
+          "park": 680,
+          "cross": 1800
+        },
+        "assets_sha256": "a0a30b072c1785ba780385d6e087c11e0bb65bb47ca4c2650df24a7fb0272992"
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "8f0046f99c82d57119f6028af43630dfcf85ccd1a3ba6538c22c423f92d84131",
+      "complete_sha256": "33f032879ffec80cb1679e359fa74748b35c843761df3a77a2840ab8ae6fea9b",
+      "test_reports_sha256": {
+        "primary/ur5e/report.json": "1e7ed32286ddcf1946169bb053271f05b0104698af82135c9739dbdc96b9b1f7",
+        "primary/ur5e/planner_metrics.csv": "fca36385dedbafd8b7d9aab9d4200a88eb07953e9ea8d5654fa07813ba5091a0",
+        "primary/ur5e/ranker_metrics.csv": "59010a85545e17729046bb97edde45738b40e1bfba9c45454a2f168619bbda5f"
+      }
+    },
+    "repeat/cdpr": {
+      "scene_seeds": {
+        "train": 97101,
+        "val": 97102,
+        "test": 97103
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "park"
+        ],
+        [
+          "lower",
+          "cross"
+        ]
+      ],
+      "physics": {
+        "name": "CDPR v3",
+        "executor": "learned_v3",
+        "cube_m": 0.07,
+        "deadline_ms": {
+          "park": 620,
+          "cross": 980
+        }
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "fef9865919211e45423deaf2e20015e6798b047122f7072c2065a7d505f86e57",
+      "complete_sha256": "054ef1c0bdcc9e9e3784479273fbc3c489296ffaceb3a169f4f3e04aa5fbefa3",
+      "test_reports_sha256": {
+        "repeat/cdpr/report.json": "86d39290302d5bd878a743ebaf7a09ef138b9100a7e576f788f331cb5f141a72",
+        "repeat/cdpr/planner_metrics.csv": "db86866b9cfe1bf5e0128e6e5faf7ef7b5fac8459f7ed7eed0d7002293a20f86",
+        "repeat/cdpr/ranker_metrics.csv": "bf034e65470f230eeceaf85c943b29d55354be634d27d3eab55ed56bd71b9b7a"
+      }
+    },
+    "repeat/panda": {
+      "scene_seeds": {
+        "train": 97201,
+        "val": 97202,
+        "test": 97203
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "park"
+        ],
+        [
+          "lower",
+          "cross"
+        ]
+      ],
+      "physics": {
+        "name": "Franka Panda",
+        "executor": "analytical_ik",
+        "cube_m": 0.04,
+        "deadline_ms": {
+          "park": 440,
+          "cross": 720
+        },
+        "assets_sha256": "0217f02f738deffdee1c0b4d7f150d353d8e41cefd491d00ce5d799b37d2ccec"
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "83e23778652e551da50d6bd15be440419cdcf1c904a0427868d194c3c1bf0c6e",
+      "complete_sha256": "69286b621fe4468078363eb67dcfee1710531872ba40247f4ea51a5264acd253",
+      "test_reports_sha256": {
+        "repeat/panda/report.json": "c785c7f477d8e0233d6f756ac83b0be8b483678320ad96918e2bb755ce6c4574",
+        "repeat/panda/planner_metrics.csv": "8bcf81fd4b9d3fa2410f5a4b4039e8bce2f94712f104b8393c1201925e17a613",
+        "repeat/panda/ranker_metrics.csv": "727dbb68ce831e40fdeb6f97256be476524c1e37e6cb938f825f74d9f4fddea0"
+      }
+    },
+    "repeat/ur5e": {
+      "scene_seeds": {
+        "train": 97301,
+        "val": 97302,
+        "test": 97303
+      },
+      "fit_seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "held_pairs": [
+        [
+          "lift",
+          "park"
+        ],
+        [
+          "lower",
+          "cross"
+        ]
+      ],
+      "physics": {
+        "name": "UR5e + Robotiq 2F-85",
+        "executor": "analytical_ik",
+        "cube_m": 0.04,
+        "deadline_ms": {
+          "park": 680,
+          "cross": 1800
+        },
+        "assets_sha256": "a0a30b072c1785ba780385d6e087c11e0bb65bb47ca4c2650df24a7fb0272992"
+      },
+      "counts": {
+        "train": {
+          "scenes": 1000,
+          "commands": 8000
+        },
+        "val": {
+          "scenes": 120,
+          "commands": 960
+        },
+        "test": {
+          "scenes": 250,
+          "commands": 6000
+        }
+      },
+      "ranker_train_scenes": 400,
+      "ranker_val_scenes": 60,
+      "code_manifest_sha256": "f77fd4c6f0f5cada0ef213e09fd4b3dd71ac6b45f69f2457a03d58f344076418",
+      "freeze_sha256": "07cbe3b79bf1eff279dadde451a9fda6136ab1dd24f734393851691c42abf766",
+      "complete_sha256": "445789546570e1f06f613af6c07c9c1cb7a09f1267f6a7575c13c2c09606cde7",
+      "test_reports_sha256": {
+        "repeat/ur5e/report.json": "a55b727d0a2f091d9bf29a22fe843fb191ae8bf35ce9481e14b748b92cf90418",
+        "repeat/ur5e/planner_metrics.csv": "8350e609739200645828c8e118ad8f59f8dcc7ab2ffe120e0494274d28e31b26",
+        "repeat/ur5e/ranker_metrics.csv": "aacd3f95637efff7056f893b9b9b359f5a17e0b13eea770a33c07e228d5f0b7b"
+      }
+    }
+  }
+}
