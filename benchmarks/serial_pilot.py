@@ -89,7 +89,7 @@ def move(rig, skill, path, budget, lost=0):
                 max_depth_mm=max_depth * 1000, forbidden=forbidden)
 
 
-def rule_scores(rig, start, handoff, tail, budget):
+def rule_scores(rig, start, handoff, tail, budget, with_geometry=False):
     direction = tail[0] - handoff
     q = rig.ik(handoff, rig.initial_guess)
     inverse, error = rig.differential(q, handoff)
@@ -106,7 +106,23 @@ def rule_scores(rig, start, handoff, tail, budget):
             qnext = rig.ik(point + i * delta, q, iterations=10)
             time += max(float(np.linalg.norm(delta) / STEP_M), float(np.max(abs(qnext - q) / budget)))
             q = qnext
+    if with_geometry:
+        axes = np.min(budget[:, None] / np.maximum(abs(inverse[:, :3]), 1e-9), axis=0)
+        return length, reserve, time, axes
     return length, reserve, time
+
+
+def rank_geometry(rig, start, end, tail, budget, pair, axes, reserve):
+    a, b = pair
+    q = rig.d.qpos[rig.qaddr]
+    gap = np.minimum(q - rig.low, rig.high - q)
+    delta_a, delta_b = end - start, tail[0] - end
+    # Preserve the v3 feature blocks used by Base, Axes and Next.
+    base = np.r_[np.eye(3)[tuple(OFFSET).index(a)], np.eye(2)[("park", "cross").index(b)],
+                 start, rig.p - start, q.mean(), q.std(), gap.min(), gap.mean(),
+                 delta_a, delta_b, tail[-1] - end, np.linalg.norm(delta_a), np.linalg.norm(delta_b),
+                 budget[:4], np.zeros(4)]
+    return np.r_[base, np.zeros(12), np.minimum(2., axes / STEP_M), min(2., reserve / STEP_M)]
 
 
 def init_worker(root, robot):
@@ -114,7 +130,7 @@ def init_worker(root, robot):
     RIG = SerialRig(root, robot)
 
 
-def run_scene(job):
+def run_scene(job, pairs=PAIRS, with_geometry=False):
     scene, regime = job
     rig = RIG
     start = np.array(scene["start"])
@@ -124,21 +140,25 @@ def run_scene(job):
     if regime == "limited":
         limits[scene["channel"]] *= .5
     active = limits if regime == "limited" else np.full_like(limits, np.inf)
-    shape = (len(PAIRS), 2, len(CHOICES))
+    shape = (len(pairs), 2, len(CHOICES))
     ticks = np.full(shape, -1, dtype=int)
-    prefix_ticks = np.full((len(PAIRS), len(CHOICES)), -1, dtype=int)
+    prefix_ticks = np.full((len(pairs), len(CHOICES)), -1, dtype=int)
     scores = np.empty((*shape, 3))
+    features = np.empty((*shape, 50)) if with_geometry else None
     bad_start = grip["forbidden"] or grip["max_depth_mm"] > .1 or grip["both_loaded"] < .5 or grip["offset_mm"] > 15.
     traces = []
-    for i, (a, b) in enumerate(PAIRS):
+    for i, (a, b) in enumerate(pairs):
         continuations = [goals(b, np.array(scene[s])) for s in ("left", "right")]
         for j, (candidate, off) in enumerate(CHOICES.items()):
+            rig.restore(saved)
             end = start + OFFSET[a] + WIDTH * np.array(off)
             for side, tail in enumerate(continuations):
-                scores[i, side, j] = rule_scores(rig, start, end, tail, limits)
+                rule = rule_scores(rig, start, end, tail, limits, with_geometry)
+                scores[i, side, j] = rule[:3]
+                if with_geometry:
+                    features[i, side, j] = rank_geometry(rig, start, end, tail, limits, (a, b), rule[3], rule[1])
             if bad_start:
                 continue
-            rig.restore(saved)
             prefix = move(rig, a, end[None], active)
             record = dict(pair=[a, b], candidate=candidate, prefix=prefix, tails=[])
             traces.append(record)
@@ -152,7 +172,8 @@ def run_scene(job):
                 record["tails"].append(result)
                 if result["status"] == "ok":
                     ticks[i, k, j] = result["ticks"]
-    return ticks, prefix_ticks, scores, dict(scene=scene, grip=grip, bad_start=bool(bad_start), traces=traces)
+    result = ticks, prefix_ticks, scores, dict(scene=scene, grip=grip, bad_start=bool(bad_start), traces=traces)
+    return (*result, features) if with_geometry else result
 
 
 def deadlines(design):

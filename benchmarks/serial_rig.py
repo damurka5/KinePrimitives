@@ -93,8 +93,13 @@ def make_model(root, robot):
     arm.find("option").set("cone", "elliptic")
     arm.find("option").set("impratio", "10")
     world = arm.find("worldbody")
+    ET.SubElement(world, "camera", name="study", pos=".72 0 .95",
+                  xyaxes="0 -1 0 .981 0 -.194", fovy="39")
     ET.SubElement(world, "geom", name="study_table", type="box", pos=".55 0 .125",
                   size=".29 .36 .025", rgba=".48 .49 .50 1")
+    for color, rgba in (("red", ".95 .02 .02 1"), ("blue", ".02 .10 .95 1")):
+        ET.SubElement(world, "site", name=color, type="cylinder", size=".021 .001",
+                      pos=".56 0 .152", rgba=rgba)
     cube = ET.SubElement(world, "body", name="study_payload", pos="1.5 0 2")
     ET.SubElement(cube, "freejoint", name="study_payload")
     ET.SubElement(cube, "geom", name="study_payload", type="box", size=".02 .02 .02",

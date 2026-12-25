@@ -122,7 +122,7 @@ def phase(rig, op, path, limits, initial_offset, calibration=None, lost=0):
         raise RuntimeError("Numerical error in MuJoCo")
     return dict(status=reason, ticks=tick, calls=calls, limited=limited,
                 min_scale=min_scale, slip_mm=round(1000 * np.sqrt(peak_slip), 5),
-                lost=lost, waypoint=waypoint)
+                lost=lost, waypoint=waypoint, error_mm=float(1000 * np.linalg.norm(rig.p - path[waypoint])))
 
 
 def run_scene(args):

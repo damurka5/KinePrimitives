@@ -265,7 +265,10 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tip-regression", action="store_true")
     ap.add_argument("--pilot-physics", type=Path, help="Per-scene clearances for the 64-scene corrected pilot")
+    ap.add_argument("--pilot-scene", type=int, help="Explicit design scene for the step-size stress test")
     args = ap.parse_args()
+    if args.pilot_scene is not None and args.pilot_physics is not None:
+        ap.error("Use either --pilot-scene or --pilot-physics")
     args.out.mkdir(parents=True, exist_ok=False)
     legacy = audit()
     rig = ReferenceRig()
@@ -287,11 +290,11 @@ def main():
     else:
         config.extend(("unlimited_regression", dt) for dt in (.002, .001, .0005))
     pilot_file = args.pilot_physics
-    if pilot_file is None:
+    if pilot_file is None and args.pilot_scene is None:
         bundled = Path(__file__).resolve().parents[1] / "results/contact64/design_physics.json"
         if bundled.exists():
             pilot_file = bundled
-    pilot_scene = 35
+    pilot_scene = 35 if args.pilot_scene is None else args.pilot_scene
     if pilot_file is not None:
         rows = json.loads(pilot_file.read_text())
         if len(rows) != 64:

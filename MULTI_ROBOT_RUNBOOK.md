@@ -60,3 +60,101 @@ ARM_SCENES=8 ARM_WORKERS=2 bash scripts/run_serial_pilots.sh
 В обоих режимах каждой среды было восемь независимых проверочных сцен. Из 70 незавершённых ветвей UR5e все 70 дали тайм-аут CROSS; ошибка в момент тайм-аута составила 15,03–15,78 мм при радиусе успеха 15 мм. Порог сохранён, а значение 250/320 описывает испытанный контроллер и постановку. По имеющимся проверкам зафиксировано ноль потерь куба и нарушений геометрии. Для обеих сред при 2,5 с разница между выбором общей точки и выбором по цели равна нулю. Это пилот аналитического управления.
 
 [Сравнение в CSV](runs/serial_comparison_20261224_235608/comparison.csv) · [Panda](runs/serial_comparison_20261224_235608/panda/summary.json) · [UR5e](runs/serial_comparison_20261224_235608/ur5e/summary.json)
+
+## Закрытый композиционный эксперимент
+
+Протокол, исторические показатели v3, генерирующие семейства и разбиения описаны в [EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md) и [compositional_data.py](benchmarks/compositional_data.py). Конфигурации роботов и контрольные суммы Menagerie заданы в [study_physics.py](benchmarks/study_physics.py). CDPR использует обучаемый исполнитель v3. Panda и UR5e используют замороженные аналитические IK-исполнители пилота. Base, Axes и Next обучаются отдельно для каждого робота и разбиения. Результаты ранжирования сравниваются внутри среды.
+
+### Серверный tmux
+
+На сервере откройте `tmux new -s kine-composition`. Внутри сессии, с двумя выделенными A40 и CPU по квоте:
+
+```bash
+set -euo pipefail
+cd /root/repo/KinePrimitives-v3
+git switch kine-v3
+git pull --ff-only origin kine-v3
+git rev-parse HEAD
+# При отсутствии .venv-a40: bash scripts/setup_a40.sh
+export PYTHON_BIN="$PWD/.venv-a40/bin/python"
+export RL_VLA_ROOT=/root/repo/RL_VLA_Bootstrapping-reference
+export MENAGERIE_ROOT=/root/repo/mujoco_menagerie
+export VLM_REVISION=753c1752602b5e739af7a7fa6947a635051897a3
+export VLM_BATCH=4 WORKERS=2
+
+nvidia-smi --query-gpu=index,name,memory.total --format=csv
+"$PYTHON_BIN" - <<'PY'
+import torch
+assert torch.cuda.device_count() >= 2, "Expose two scheduler-allocated A40s"
+for i in (0, 1):
+    p = torch.cuda.get_device_properties(i)
+    print(i, p.name, p.total_memory, torch.cuda.get_device_capability(i))
+    assert "A40" in p.name and torch.cuda.get_device_capability(i)[0] >= 8
+PY
+"$PYTHON_BIN" benchmarks/server_model.py
+
+mkdir -p runs
+job_root=$(mktemp -d "$PWD/runs/compositional.XXXXXXXX")
+printf '%s\n' "$job_root"
+for robot in cdpr panda ur5e; do
+  ROBOT="$robot" SPLIT=primary OUT="$job_root/smoke/$robot" bash scripts/run_compositional.sh smoke
+done
+```
+
+Если Menagerie ещё нет, установите закреплённую ревизию командами из раздела о серийных пилотах. Запускайте smoke последовательно, поскольку каждый использует обе карты. В `logs/fit.log` и `logs/test.log` проверяйте строку `SmolVLM feature devices: cuda:0, cuda:1`. Если рабочая сессия менеджера задач выделила больше двух карт, ограничьте список устройств парой выделенных A40 перед запуском. `VLM_PATH` может указывать на локальный каталог снимка с именем точной ревизии.
+
+### Параллельные пилоты и полный прогон
+
+Для отдельного воспроизведения исторических аналитических пилотов задайте каталог и запустите две среды параллельно:
+
+```bash
+ARM_SCENES=8 ARM_WORKERS=2 PYTHON_BIN="$PYTHON_BIN" \
+  OUT="$job_root/analytical-serial-pilots" bash scripts/run_serial_pilots.sh
+```
+
+Для нового исследования после успешных smoke подготовьте банки train/validation и RGB. Следующий блок расходует до шести воркеров MuJoCo на разбиение и запускает остальные небольшие CPU-этапы подготовки в тех же процессах. При меньшей квоте поставьте `WORKERS=1` или запускайте роботов по очереди. RGB на Linux использует MuJoCo EGL. Этап `prepare` выполняет полный аудит CDPR и атомарный контроль исполнителя, для серийных роботов проверяет захват и отпускание. Обучение SmolVLM-голов и CUDA-ранкеров начинается на этапе `fit`.
+
+```bash
+for split in primary repeat; do
+  pids=()
+  for robot in cdpr panda ur5e; do
+    ROBOT="$robot" SPLIT="$split" OUT="$job_root/$split/$robot" bash scripts/run_compositional.sh prepare &
+    pids+=("$!")
+  done
+  failed=0
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  test "$failed" -eq 0
+
+  for robot in cdpr panda ur5e; do
+    ROBOT="$robot" SPLIT="$split" OUT="$job_root/$split/$robot" bash scripts/run_compositional.sh fit
+  done
+
+  if [[ $split == primary ]]; then
+    mkdir -p "$job_root/transfer/ur5e"
+    "$PYTHON_BIN" benchmarks/run_compositional.py transfer-fit --robot ur5e \
+      --out "$job_root/transfer/ur5e" --sources "$job_root/primary/cdpr" "$job_root/primary/panda" \
+      2>&1 | tee "$job_root/transfer/ur5e/fit.log"
+  fi
+
+  for robot in cdpr panda ur5e; do
+    ROBOT="$robot" SPLIT="$split" OUT="$job_root/$split/$robot" bash scripts/run_compositional.sh test
+  done
+
+  if [[ $split == primary ]]; then
+    "$PYTHON_BIN" benchmarks/run_compositional.py transfer-test --robot ur5e \
+      --out "$job_root/transfer/ur5e" --target "$job_root/primary/ur5e" \
+      2>&1 | tee "$job_root/transfer/ur5e/test.log"
+  fi
+done
+```
+
+Для одного робота и разбиения `full` последовательно выполняет `prepare`, `fit` и `test`. Для повтора используйте отдельный `OUT` и `SPLIT=repeat`. Для записи состояния запуска на Mac используйте `cpu-smoke` с отдельным `OUT`, локальными ассетами и тем же снимком энкодера. Этот режим использует FP32 и отдельные seed сцен. Вывод о генеральной совокупности делается по запечатанному full.
+
+### Файлы одного запуска
+
+- `study.json`, `code.json`, `runtime.json`, `environment.txt` и `physics.json` содержат условия, контрольные суммы и версии. В `cdpr_audit/physics_diagnostics.json` и NPZ рядом записан аудит контактов и чувствительности к шагу.
+- `splits/{train,val,test}/scenes.json` и `instructions.json` содержат сцены, язык, семейство и разметку. Рендеры и кэши лежат в том же сплите. `splits/test/predictions.jsonl` содержит исходную фразу, результат и отказ разбора, метки и предсказания для каждого seed.
+- `checkpoints/P_*.pt`, `P_fit_*.json` в той же папке, `bank/executor.npz` для CDPR, `bank/R_*.pt`, `encoder.json` и `freeze.json` позволяют воспроизвести выбор по validation и подтвердить происхождение test.
+- `bank/{train,val,test}_analytic_bank.json`, `*_physical_traces.json` и `*.npz` описывают физическое исполнение, кандидатуры, время, статусы и ошибку на тайм-аутах CROSS. Обучаемые методы используют эти банки. Длинный горизонт и короткие сроки показаны отдельно.
+- `splits/test/report.json`, `planner_metrics.csv`, `ranker_metrics.csv`, `rank_choices.npz` и `physical_branches.csv` содержат метрики и связь с выбранными физическими ветвями. Наличие `complete.json` подтверждает завершение test. Логи этапов находятся в `logs/{prepare,fit,test}.log`.
+- `transfer/ur5e/transfer_freeze.json`, `report.json`, `predictions.jsonl` и `planner_metrics.csv` содержат отдельный эксперимент переноса P. Он использует test RGB UR5e и validation CDPR/Panda.

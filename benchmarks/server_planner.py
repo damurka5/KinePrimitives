@@ -85,19 +85,53 @@ def cache_modes(split):
     return ("rgb", "text") if split == "train" else ("rgb", "text", "shuffled", "swapped")
 
 
-def encode_shard(folder, shard_dir, source, device, batch_size, splits, shard, workers):
-    import torch
-    from transformers import AutoProcessor, AutoModelForImageTextToText
+class FrozenEncoder:
+    def __init__(self, source, device):
+        import torch
+        from transformers import AutoModelForImageTextToText, AutoProcessor
 
-    name, revision, token = source
-    dtype = torch.bfloat16 if device.startswith("cuda") else torch.float32
+        self.torch, self.device = torch, device
+        name, revision, token = source
+        self.dtype = torch.bfloat16 if device.startswith("cuda") else torch.float32
+        self.model = AutoModelForImageTextToText.from_pretrained(
+            name, revision=revision, torch_dtype=self.dtype, trust_remote_code=False, token=token).to(device).eval()
+        self.model.requires_grad_(False)
+        commit = getattr(self.model.config, "_commit_hash", None) or revision
+        self.processor = AutoProcessor.from_pretrained(name, revision=commit, trust_remote_code=False, token=token)
+        self.processor.image_processor.size = {"longest_edge": 512}
+        # Local snapshots without processor_config.json otherwise fall back
+        # to 169 image tokens per tile, the default for a 364-pixel backbone.
+        vision = self.model.config.vision_config
+        tile = self.processor.image_processor.max_image_size["longest_edge"]
+        self.processor.image_seq_len = (tile // vision.patch_size // self.model.config.scale_factor) ** 2
+        self.identity = dict(model=name, revision=commit, dtype=str(self.dtype))
+
+    def __call__(self, rows):
+        torch, processor = self.torch, self.processor
+        texts, images = [], []
+        for text, path in rows:
+            content = [{"type": "text", "text": text}]
+            if path is not None:
+                with Image.open(path) as im:
+                    images.append([im.convert("RGB")])
+                content.insert(0, {"type": "image"})
+            texts.append(processor.apply_chat_template(
+                [{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True))
+        kwargs = {"images": images} if images else {}
+        inputs = processor(text=texts, padding=True, return_tensors="pt", **kwargs).to(self.device)
+        if "pixel_values" in inputs:
+            inputs["pixel_values"] = inputs["pixel_values"].to(self.dtype)
+        with torch.inference_mode():
+            h = self.model.model(**inputs, use_cache=False, return_dict=True).last_hidden_state
+            mask = inputs["attention_mask"]
+            end = (mask * torch.arange(mask.shape[1], device=self.device)).max(1).values
+            return h[torch.arange(len(rows), device=self.device), end].float().cpu().numpy()
+
+
+def encode_shard(folder, shard_dir, source, device, batch_size, splits, shard, workers):
     print(f"Loading SmolVLM feature worker {shard} on {device}", flush=True)
-    vlm = AutoModelForImageTextToText.from_pretrained(
-        name, revision=revision, torch_dtype=dtype, trust_remote_code=False, token=token).to(device).eval()
-    commit = getattr(vlm.config, "_commit_hash", None) or revision
-    processor = AutoProcessor.from_pretrained(name, revision=commit, trust_remote_code=False, token=token)
-    processor.image_processor.size = {"longest_edge": 512}
-    write(shard_dir / f"vlm_{shard}.json", dict(model=name, revision=commit, dtype=str(dtype)))
+    encoder = FrozenEncoder(source, device)
+    write(shard_dir / f"vlm_{shard}.json", encoder.identity)
     for split in splits:
         sub = folder/"rgb"/split
         all_records = json.loads((sub/"labels.json").read_text())
@@ -109,26 +143,15 @@ def encode_shard(folder, shard_dir, source, device, batch_size, splits, shard, w
             embeddings = []
             for start in range(0, len(records), batch_size):
                 rows = records[start:start+batch_size]
-                texts, images = [], []
+                requests = []
                 for row in rows:
-                    content = [{"type": "text", "text": row["text"]}]
+                    path = None
                     if mode != "text":
                         index = (row["scene"] + 1) % count if mode == "shuffled" else row["scene"]
                         suffix = "_swapped" if mode == "swapped" else ""
-                        with Image.open(sub/f"{index}{suffix}.png") as im:
-                            images.append([im.convert("RGB")])
-                        content.insert(0, {"type": "image"})
-                    texts.append(processor.apply_chat_template(
-                        [{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True))
-                kwargs = {"images": images} if images else {}
-                inputs = processor(text=texts, padding=True, return_tensors="pt", **kwargs).to(device)
-                if "pixel_values" in inputs:
-                    inputs["pixel_values"] = inputs["pixel_values"].to(dtype)
-                with torch.inference_mode():
-                    h = vlm.model(**inputs, use_cache=False, return_dict=True).last_hidden_state
-                    mask = inputs["attention_mask"]
-                    end = (mask * torch.arange(mask.shape[1], device=device)).max(1).values
-                    embeddings.append(h[torch.arange(len(rows), device=device), end].float().cpu().numpy())
+                        path = sub/f"{index}{suffix}.png"
+                    requests.append((row["text"], path))
+                embeddings.append(encoder(requests))
             targets = np.array([r["label"] for r in records])
             if mode == "swapped":
                 targets[:, 2] = 1 - targets[:, 2]
@@ -152,9 +175,9 @@ def merge_cache(out, parts, count):
     np.savez(out, x=np.concatenate(features), y=np.concatenate(labels))
 
 
-def run_encoders(folder, shard_dir, source, devices, batch_size, splits):
+def run_encoders(folder, shard_dir, source, devices, batch_size, splits, worker=encode_shard):
     if len(devices) == 1:
-        encode_shard(folder, shard_dir, source, devices[0], batch_size, splits, 0, 1)
+        worker(folder, shard_dir, source, devices[0], batch_size, splits, 0, 1)
         return
     ctx = mp.get_context("spawn")
     live = {}
@@ -165,7 +188,7 @@ def run_encoders(folder, shard_dir, source, devices, batch_size, splits):
     previous = signal.signal(signal.SIGTERM, stop_workers)
     try:
         for shard, device in enumerate(devices):
-            process = ctx.Process(target=encode_shard,
+            process = ctx.Process(target=worker,
                                   args=(folder, shard_dir, source, device, batch_size, splits, shard, len(devices)))
             process.start()
             live[process.sentinel] = device, process
@@ -213,10 +236,10 @@ def encode(folder, devices, batch_size, splits):
         write(manifest, metadata)
 
 
-def head(width, device):
+def head(width, device, outputs=7):
     from torch import nn
     return nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 256),
-                         nn.GELU(), nn.Dropout(.1), nn.Linear(256, 7)).to(device)
+                         nn.GELU(), nn.Dropout(.1), nn.Linear(256, outputs)).to(device)
 
 
 def dataset(folder, split, mode, device):

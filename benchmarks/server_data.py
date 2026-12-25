@@ -121,7 +121,7 @@ def atomic(scene, validate):
     return op, info["status"], samples, rig.audit.copy()
 
 
-def collect(scene, apply_limits=True):
+def collect(scene, apply_limits=True, pairs=None, trace=None):
     rig = RIG
     rig.branch = ("initial",)
     state = rig.scene(scene)
@@ -132,7 +132,8 @@ def collect(scene, apply_limits=True):
     if not apply_limits:
         bounds_m = np.full(4, 2 * H * max(abs(rig.kappa)))
     limits = bounds_m if apply_limits else None
-    pairs = pairs_for(scene["split"], scene["smoke"])
+    if pairs is None:
+        pairs = pairs_for(scene["split"], scene["smoke"])
     records = []
     for a, op in pairs:
         sides = ("left", "right")
@@ -142,11 +143,13 @@ def collect(scene, apply_limits=True):
         first = []
         prefix_ticks = []
         codes = np.full((2, 5), "a_failed", dtype="U16")
-        for j, off in enumerate(CHOICES.values()):
+        for j, (candidate, off) in enumerate(CHOICES.items()):
             rig.restore(state)
             end = start + OFFSETS[a] + .04 * np.array(off)
             rig.branch = (a, op, j, "prefix")
             prefix = phase(rig, a, [end], limits, delta)
+            if trace is not None:
+                trace.append(dict(pair=[a, op], candidate=candidate, prefix=prefix, tails=[]))
             first.append(prefix["status"])
             prefix_ticks.append(prefix["ticks"])
             if prefix["status"] != "ok":
@@ -156,6 +159,8 @@ def collect(scene, apply_limits=True):
                 rig.restore(mid)
                 rig.branch = (a, op, j, side)
                 info = phase(rig, op, waypoints(op, scene[side]), limits, delta, lost=prefix["lost"])
+                if trace is not None:
+                    trace[-1]["tails"].append(info)
                 codes[t, j] = info["status"]
                 if info["status"] == "ok":
                     times[t, j] = info["ticks"]
