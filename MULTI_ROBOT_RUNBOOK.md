@@ -2,7 +2,7 @@
 
 ## A40 и ошибка Hugging Face 401
 
-По умолчанию загрузчик публичного SmolVLM запускает `hf_hub_download` и оба `from_pretrained` с `token=False`. На сервере ошибка указывала на проверку подписи OAuth токена. Публичный `config.json` проверен с точной серверной версией `huggingface-hub==0.32.4` при заведомо недействительном фоновом `HF_TOKEN`. Для приватного Hub-репозитория можно явно включить аутентификацию через `VLM_HF_AUTH=1`. Для локальных весов укажите `VLM_PATH=/absolute/path/to/snapshot`. [Настройка токенов Hugging Face](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables) · [Карточка модели](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct)
+Для публичного SmolVLM задайте `HF_HUB_DISABLE_IMPLICIT_TOKEN=1` до запуска Python и его CUDA-воркеров. Transformers 4.52.4 делает отдельный запрос к `additional_chat_templates` без передачи `token=False` из `from_pretrained`. Поэтому проверка `config.json` может пройти, а воркер на этапе `fit` получить HTTP 401 из-за фонового OAuth-токена. Для приватного Hub-репозитория предусмотрена явная аутентификация через `VLM_HF_AUTH=1`. Для локальных весов укажите `VLM_PATH=/absolute/path/to/snapshot`. [Настройка токенов Hugging Face](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables) · [Карточка модели](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct)
 
 После публикации правок в `kine-v3` обновите код на сервере. Папки прежнего пилота и smoke остаются доступны. Если пилот уже прошёл, этот вариант начинает с нового smoke.
 
@@ -13,6 +13,8 @@ git pull --ff-only origin kine-v3
 export RL_VLA_ROOT=/root/repo/RL_VLA_Bootstrapping-reference
 export PYTHON_BIN="$PWD/.venv-a40/bin/python"
 export VLM_BATCH=4
+export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+unset VLM_HF_AUTH
 
 "$PYTHON_BIN" benchmarks/server_model.py
 job_root=$(mktemp -d "$PWD/runs/hf-retry.XXXXXXXX")
@@ -81,6 +83,8 @@ export RL_VLA_ROOT=/root/repo/RL_VLA_Bootstrapping-reference
 export MENAGERIE_ROOT=/root/repo/mujoco_menagerie
 export VLM_REVISION=753c1752602b5e739af7a7fa6947a635051897a3
 export VLM_BATCH=4 WORKERS=2
+export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+unset VLM_HF_AUTH
 
 nvidia-smi --query-gpu=index,name,memory.total --format=csv
 "$PYTHON_BIN" - <<'PY'
@@ -91,7 +95,16 @@ for i in (0, 1):
     print(i, p.name, p.total_memory, torch.cuda.get_device_capability(i))
     assert "A40" in p.name and torch.cuda.get_device_capability(i)[0] >= 8
 PY
-"$PYTHON_BIN" benchmarks/server_model.py
+PYTHONPATH="$PWD/benchmarks" "$PYTHON_BIN" - <<'PY'
+from transformers import AutoProcessor
+from server_model import model_source, pin_revision
+
+name, rev, token = pin_revision(model_source())
+processor = AutoProcessor.from_pretrained(name, revision=rev, token=token, trust_remote_code=False)
+if not processor.chat_template:
+    raise RuntimeError("SmolVLM chat template is missing")
+print("SmolVLM processor ready:", name, rev)
+PY
 
 mkdir -p runs
 job_root=$(mktemp -d "$PWD/runs/compositional.XXXXXXXX")
@@ -102,6 +115,47 @@ done
 ```
 
 Если Menagerie ещё нет, установите закреплённую ревизию командами из раздела о серийных пилотах. Запускайте smoke последовательно, поскольку каждый использует обе карты. В `logs/fit.log` и `logs/test.log` проверяйте строку `SmolVLM feature devices: cuda:0, cuda:1`. Если рабочая сессия менеджера задач выделила больше двух карт, ограничьте список устройств парой выделенных A40 перед запуском. `VLM_PATH` может указывать на локальный каталог снимка с именем точной ревизии.
+
+#### Продолжение после 401
+
+Возьмите `job_root` из вывода прерванного запуска. Если `prepared.json` уже записан, используйте прежний каталог с RGB и физическим банком. Блок пропускает завершённые smoke и повторяет незавершённые этапы в том же каталоге.
+
+```bash
+bash <<'BASH'
+set -euo pipefail
+cd /root/repo/KinePrimitives-v3
+export HF_HUB_DISABLE_IMPLICIT_TOKEN=1 MUJOCO_GL=egl
+unset VLM_HF_AUTH
+export PYTHON_BIN="$PWD/.venv-a40/bin/python"
+export RL_VLA_ROOT=/root/repo/RL_VLA_Bootstrapping-reference
+export MENAGERIE_ROOT=/root/repo/mujoco_menagerie
+export VLM_REVISION=753c1752602b5e739af7a7fa6947a635051897a3
+export TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+job_root=/absolute/path/to/runs/compositional.XXXXXXXX
+test -d "$job_root/smoke"
+
+for robot in cdpr panda ur5e; do
+  out="$job_root/smoke/$robot"
+  if [[ -f "$out/complete.json" ]]; then
+    continue
+  fi
+  if [[ ! -f "$out/prepared.json" ]]; then
+    ROBOT="$robot" SPLIT=primary OUT="$out" bash scripts/run_compositional.sh smoke
+    continue
+  fi
+  for stage in fit test; do
+    if [[ $stage == fit && -f "$out/freeze.json" ]]; then
+      continue
+    fi
+    "$PYTHON_BIN" -u benchmarks/run_compositional.py "$stage" --robot "$robot" \
+      --partition primary --out "$out" --smoke --batch 4 --workers 2 \
+      2>&1 | tee -a "$out/logs/$stage.log"
+  done
+done
+BASH
+```
+
+Для прерванного основного запуска используйте `ROBOT`, `SPLIT` и `OUT` исходного запуска без `--smoke`. Вызовите `bash scripts/run_compositional.sh fit` при наличии `prepared.json` и затем `bash scripts/run_compositional.sh test` после записи `freeze.json`. Когда `freeze.json` уже существует, продолжайте с `test`. Можно обновить runbook обычным `git pull --ff-only origin kine-v3`: этот файл не входит в контрольные суммы кода эксперимента.
 
 ### Параллельные пилоты и полный прогон
 
